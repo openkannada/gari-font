@@ -64,6 +64,18 @@ def middle(points: list[Point], low: float, high: float) -> float | None:
     return (min(xs) + max(xs)) / 2 if xs else None
 
 
+TAIL_REACH, TAIL_WIDTH = -300, 260  # a tail goes at least this low and is at most this wide
+
+
+def tail(consonant: list[Point]) -> float | None:
+    """The middle of the short stroke that hangs under ಘ ಛ ಝ ಢ ಥ ಧ ಫ ಭ, or None."""
+    low = [p for p in consonant if p[1] < -150]
+    if not low:
+        return None
+    x0, y0, x1, _ = box(low)
+    return (x0 + x1) / 2 if y0 <= TAIL_REACH and x1 - x0 <= TAIL_WIDTH else None
+
+
 def highest(points: list[Point], x0: float, x1: float) -> float | None:
     ys = [y for x, y in points if x0 <= x <= x1]
     return max(ys) if ys else None
@@ -97,8 +109,12 @@ def nukta(
     glyph: list[Point], advance: float, consonant: list[Point], dots: list[Circle]
 ) -> tuple[int, int]:
     """Move the nukta under the consonant's body, then the least distance (sideways first)
-    that keeps it clear of the glyph's ink."""
-    center = middle(consonant, -60, 500)
+    that keeps it clear of the glyph's ink. A tail goes between the 2 dots instead, and the
+    nukta then only moves down."""
+    under = tail(consonant)
+    if under is not None:
+        under = tail(glyph) or under
+    center = middle(consonant, -60, 500) if under is None else under
     if center is None:
         return 0, 0
     x0 = min(cx - r for cx, _, r in dots)
@@ -109,7 +125,7 @@ def nukta(
         for px, py in glyph
         if py < 400 and advance + x0 + base - SLIDE - 300 <= px <= advance + x1 + base + SLIDE + 300
     ]
-    for dx, dy in moves():
+    for dx, dy in moves() if under is None else downs():
         if clear(dots, near, base + dx, dy):
             return round(base + dx), round(dy)
     return round(base), -DROP
@@ -120,6 +136,10 @@ def moves() -> list[tuple[int, int]]:
     moving left is cheaper than moving right, and sideways cheaper than down."""
     every = [(dx, -dy) for dx in range(-SLIDE, SLIDE + 1, STEP) for dy in range(0, DROP + 1, STEP)]
     return sorted(every, key=lambda m: (2 if m[0] > 0 else 1) * abs(m[0]) + 1.5 * abs(m[1]))
+
+
+def downs() -> list[tuple[int, int]]:
+    return [(0, -dy) for dy in range(0, DROP + 1, STEP)]
 
 
 def after_consonants(

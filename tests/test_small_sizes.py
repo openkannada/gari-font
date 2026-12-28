@@ -1,108 +1,76 @@
 # SPDX-FileCopyrightText: 2026 The Open Kannada Authors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""The siddham's spiral stays 1 open channel at 12 and 16 px, at any horizontal pixel phase.
+"""The siddham's 2 turns stay apart from 16 px up, at any horizontal pixel phase.
 
-FreeType renders without hinting; a pixel at half coverage or more is ink. An open spiral has
-no counter, so its opening is closed with a ring hugging the outer edge (1.5 pixels thick at
-12 px, reaching 30 units into the ink): the white channel is then 1 counter, which must not
-fill in or pinch into pieces.
+FreeType renders without hinting; a pixel at half coverage or more is ink. From the middle of
+the spiral, white pixels must lead out, and the way out must go round: a short one would mean
+the stroke itself had broken.
 """
 
+import json
 import math
-from io import BytesIO
+from collections import deque
 
 import freetype
-import pathops
 import pytest
-from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.cu2quPen import Cu2QuPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 from kannada import FONT
 
 SIDDHAM = 0x0C84
-UPM = 2048
+SIGNS = FONT.parent / "sources" / "signs.json"
 
 
-def ellipse(cx, cy, rx, ry, n=72):
-    path = pathops.Path()
-    pts = [
-        (cx + rx * math.cos(2 * math.pi * k / n), cy + ry * math.sin(2 * math.pi * k / n))
-        for k in range(n)
-    ]
-    path.moveTo(*pts[0])
-    for p in pts[1:]:
-        path.lineTo(*p)
-    path.close()
-    return path
+def middle(font: TTFont) -> tuple[float, float]:
+    """The middle of the channel at the spiral's inner end: between that end and the turn
+    outside it."""
+    data = json.loads(SIGNS.read_text())
+    segments = data["glyphs"]["uni0C84"]["strokes"][0]["segments"]
+    ends = [s[3] for s in segments]
+    inner, outer = ends[-1], ends[-1 - len(segments) // 2]
+    glyphs = font.getGlyphSet()
+    pen = BoundsPen(glyphs)
+    glyphs[font.getBestCmap()[SIDDHAM]].draw(pen)
+    left = min(p[0] for s in segments for p in (s[0], s[3])) - data["stem"] / 2
+    return (inner[0] + outer[0]) / 2 + pen.bounds[0] - left, (inner[1] + outer[1]) / 2
 
 
-def probe() -> pathops.Path:
-    font = TTFont(FONT)
-    ink = pathops.Path()
-    font.getGlyphSet()[font.getBestCmap()[SIDDHAM]].draw(ink.getPen())
-    x0, y0, x1, y1 = ink.bounds
-    cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
-    ring = pathops.op(
-        ellipse(cx, cy, rx + 260, ry + 260),
-        ellipse(cx, cy, rx - 30, ry - 30),
-        pathops.PathOp.DIFFERENCE,
-    )
-    return pathops.op(ink, ring, pathops.PathOp.UNION)
-
-
-def counters(path: pathops.Path, px: int, shift: float) -> int:
-    pen = TTGlyphPen(None)
-    path.draw(
-        TransformPen(Cu2QuPen(pen, max_err=0.5, reverse_direction=True), (1, 0, 0, 1, shift, 0))
-    )
-    glyph = pen.glyph()
-    fb = FontBuilder(UPM, isTTF=True)
-    fb.setupGlyphOrder([".notdef", "g"])
-    fb.setupCharacterMap({})
-    fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "g": glyph})
-    fb.setupHorizontalMetrics({".notdef": (0, 0), "g": (UPM, glyph.xMin)})
-    fb.setupHorizontalHeader(ascent=UPM, descent=-UPM // 2)
-    fb.setupNameTable({"familyName": "Probe", "styleName": "Regular"})
-    fb.setupOS2()
-    fb.setupPost()
-    data = BytesIO()
-    fb.save(data)
-    face = freetype.Face(BytesIO(data.getvalue()))
+def way_out(face: freetype.Face, start: tuple[float, float], px: int, phase: float) -> int:
+    """White pixels from the start to outside the glyph, or 0 if there is no way."""
     face.set_pixel_sizes(0, px)
-    face.load_glyph(1, freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_RENDER)
-    bm = face.glyph.bitmap
-    rows, width, pitch, buffer = bm.rows, bm.width, bm.pitch, bm.buffer
-    ink = [[buffer[r * pitch + c] >= 128 for c in range(width)] for r in range(rows)]
-    # White regions that do not reach the bitmap's edge are counters.
-    seen, found = set(), 0
-    for r in range(rows):
-        for c in range(width):
-            if ink[r][c] or (r, c) in seen:
-                continue
-            stack, edge = [(r, c)], False
-            seen.add((r, c))
-            while stack:
-                y, x = stack.pop()
-                edge |= y in (0, rows - 1) or x in (0, width - 1)
-                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                    if (
-                        0 <= ny < rows
-                        and 0 <= nx < width
-                        and not ink[ny][nx]
-                        and (ny, nx) not in seen
-                    ):
-                        seen.add((ny, nx))
-                        stack.append((ny, nx))
-            found += not edge
-    return found
+    face.set_transform(freetype.Matrix(0x10000, 0, 0, 0x10000), freetype.Vector(int(phase * 64), 0))
+    face.load_char(chr(SIDDHAM), freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_RENDER)
+    glyph, bm = face.glyph, face.glyph.bitmap
+    scale = px / face.units_per_EM
+    white = {
+        (r, c)
+        for r in range(-1, bm.rows + 1)
+        for c in range(-1, bm.width + 1)
+        if not (0 <= r < bm.rows and 0 <= c < bm.width) or bm.buffer[r * bm.pitch + c] < 128
+    }
+    here = (
+        glyph.bitmap_top - 1 - math.floor(start[1] * scale),
+        math.floor(start[0] * scale + phase) - glyph.bitmap_left,
+    )
+    if here not in white:
+        return 0
+    queue, seen = deque([(here, 0)]), {here}
+    while queue:
+        (r, c), steps = queue.popleft()
+        if r in (-1, bm.rows) or c in (-1, bm.width):
+            return steps
+        for near in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if near in white and near not in seen:
+                seen.add(near)
+                queue.append((near, steps + 1))
+    return 0
 
 
-@pytest.mark.parametrize("px", [12, 16])
-def test_siddham_channel_stays_open(px):
-    path = probe()
-    assert counters(path, 200, 0) == 1
-    found = [counters(path, px, k / 8 * UPM / px) for k in range(8)]
-    assert found == [1] * 8
+@pytest.mark.parametrize("px", [16, 17, 18, 20, 24, 32])
+def test_siddham_turns_stay_apart(px):
+    start = middle(TTFont(FONT))
+    face = freetype.Face(str(FONT))
+    once_round = 2 * math.pi * 400 * px / face.units_per_EM
+    ways = [way_out(face, start, px, k / 32) for k in range(32)]
+    assert min(ways) >= once_round, ways

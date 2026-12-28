@@ -139,6 +139,40 @@ def test_subscript_drops_only_as_far_as_the_nukta_needs(font, shaper, consonant)
     assert too_far == []
 
 
+TAILED = "ಘಛಝಢಥಧಫಭ"
+TAIL_GAP = 60
+
+
+def tail_of(path: pathops.Path) -> tuple[float, float]:
+    """The left and right edges of the ink that hangs under a consonant."""
+    low = [x for _, points in path.segments for x, y in points if y < -150]
+    return min(low), max(low)
+
+
+@pytest.mark.parametrize("consonant", TAILED)
+def test_nukta_has_a_dot_on_each_side_of_a_tail(font, shaper, consonant):
+    nukta = font.getBestCmap()[ord(NUKTA)]
+    plain = tail_of(inked(font, shaper, consonant)[0][1])
+    wrong = []
+    for sign in SIGNS + SUBSCRIPTS:
+        text = consonant + NUKTA + sign
+        shaped = inked(font, shaper, text)
+        left, right = tail_of(shaped[0][1])
+        if right - left > 2 * (plain[1] - plain[0]):  # ಫೊ is 1 glyph, with the sign's hook too
+            left, right = plain
+        path = next(p for n, p in shaped if n == nukta)
+        first, second = sorted(c.bounds for c in path.contours)
+        if first[2] > left or second[0] < right:
+            wrong.append(f"{text}: not around the tail")
+        if abs(first[0] + second[2] - left - right) > 40:
+            wrong.append(f"{text}: off center")
+        halo = grown(path, TAIL_GAP)
+        for name, ink in shaped:
+            if name != nukta and area(pathops.op(halo, ink, pathops.PathOp.INTERSECTION)) > TOUCH:
+                wrong.append(f"{text}: {name} within {TAIL_GAP}")
+    assert wrong == []
+
+
 STACKED = [("ೱ", "ಕ"), ("ೱ", "ಖ"), ("ೲ", "ಪ"), ("ೲ", "ಫ")]
 
 

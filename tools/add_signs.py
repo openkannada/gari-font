@@ -23,9 +23,9 @@ Shaping that comes with the signs:
 - Gari's substitution rules skip the nukta, so a consonant with a nukta takes the same vowel
   sign and conjunct forms as without it.
 - The candrabindu moves back past the vowel signs before it, to right after the consonant.
-- Pair positioning (tools/mark_offsets.py) moves the nukta under the consonant's body and below
-  descenders, pushes a subscript below a nukta, and moves the candrabindu over the consonant and
-  above the vowel sign after it.
+- Pair positioning (tools/mark_offsets.py) moves the nukta under the consonant's body, with a
+  dot on each side of a tail, and below other descenders, pushes a subscript below a nukta, and
+  moves the candrabindu over the consonant and above the vowel sign after it.
 
 Only what this script adds goes into the source (tools/sfd_splice.py).
 """

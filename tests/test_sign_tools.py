@@ -84,11 +84,26 @@ def test_nukta_centers_under_the_body_when_nothing_is_in_the_way():
     assert (dx, dy) == (0 + 600 - (1200 - 700), 0)
 
 
-def test_nukta_moves_aside_from_a_tail_before_moving_down():
-    # A tail just left of the nukta: it slides a little right rather than drop below the tail.
-    tail = [(x, y) for x in range(220, 301, 20) for y in range(-340, 1, 20)]
-    dx, dy = mark_offsets.nukta(BODY + tail, 1200, BODY, DOTS)
+def test_nukta_moves_aside_from_a_neighbor_before_moving_down():
+    # Ink just left of the nukta: it slides a little right rather than drop below it.
+    neighbor = [(x, y) for x in range(220, 301, 20) for y in range(-340, 1, 20)]
+    dx, dy = mark_offsets.nukta(BODY + neighbor, 1200, BODY, DOTS)
     assert dy == 0 and 100 < dx <= 200
+
+
+def hanging(left, right, bottom):
+    return [(x, y) for x in range(left, right + 1, 20) for y in range(bottom, 1, 20)]
+
+
+def test_nukta_centers_on_a_tail():
+    letter = BODY + hanging(300, 340, -340)
+    dx, dy = mark_offsets.nukta(letter, 1200, letter, DOTS)
+    assert (dx, dy) == (320 - (1200 - 700), 0)
+
+
+@pytest.mark.parametrize("ink", [hanging(300, 340, -240), hanging(300, 700, -340), []])
+def test_short_or_wide_strokes_are_not_tails(ink):
+    assert mark_offsets.tail(BODY + ink) is None
 
 
 def test_candrabindu_rises_over_a_tall_glyph():

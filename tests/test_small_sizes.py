@@ -10,6 +10,7 @@ the stroke itself had broken.
 import json
 import math
 from collections import deque
+from pathlib import Path
 
 import freetype
 import pytest
@@ -19,7 +20,7 @@ from fontTools.ttLib import TTFont
 from kannada import FONT
 
 SIDDHAM = 0x0C84
-SIGNS = FONT.parent / "sources" / "signs.json"
+SIGNS = Path(__file__).parent.parent / "sources" / "signs.json"
 
 
 def middle(font: TTFont) -> tuple[float, float]:

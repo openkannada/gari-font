@@ -91,6 +91,12 @@ def test_nukta_moves_aside_from_a_neighbor_before_moving_down():
     assert dy == 0 and 100 < dx <= 200
 
 
+def test_nukta_with_no_room_is_an_error():
+    wall = [(x, y) for x in range(-600, 1801, 40) for y in range(-1000, 1, 40)]
+    with pytest.raises(ValueError):
+        mark_offsets.nukta(BODY + wall, 1200, BODY, DOTS)
+
+
 def hanging(left, right, bottom):
     return [(x, y) for x in range(left, right + 1, 20) for y in range(bottom, 1, 20)]
 

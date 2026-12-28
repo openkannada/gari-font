@@ -8,8 +8,8 @@
 	stem) by tools/add_signs.py. ೢ and ೣ are Gari's own ಌ and ೡ fitted to
 	its subscript ಲ. The nukta is 2 dots side by side, as Kannada
 	writes it. The siddham is a spiral of 2 turns, 1353 units tall; the
-	turns stay apart from 16 px up at every pixel phase (FreeType,
-	unhinted).
+	turns stay apart from 16 px up at every horizontal pixel
+	phase (FreeType, unhinted).
 	* Gari's substitution rules skip the nukta (a mark attachment class
 	of every mark but the nukta), so a consonant with a nukta takes the
 	same vowel sign and conjunct forms as without it: ಫ಼ಿ uses ಫಿ's form.
@@ -19,13 +19,13 @@
 	* Gari's first positioning lookups, for the 2 new marks only, worked
 	out from the outlines by tools/mark_offsets.py: the nukta goes under
 	the consonant's body, with a dot on each side of the tail of ಘ ಛ ಝ ಢ
-	ಥ ಧ ಫ ಭ, and drops below other descenders; a subscript after a nukta drops only as far as the
-	nukta under that consonant needs (a contextual rule per group of
-	consonants); the nukta under the hooked ು and ೂ of ಪ, ಫ and ವ
-	drops below them; the
-	candrabindu goes over the consonant and rises above ಿ and ೌ, never
-	past the ascent. No nukta or candrabindu overlaps other ink with any
-	consonant, vowel sign or ್ರ ್ಲ ್ವ ್ಯ.
+	ಥ ಧ ಫ ಭ, and drops below other descenders; a subscript after a nukta
+	drops only as far as the nukta under that consonant needs (a
+	contextual rule per group of consonants); the nukta under the hooked
+	ು and ೂ of ಪ, ಫ and ವ drops below them; the candrabindu goes over
+	the consonant and rises above ಿ and ೌ, never past the ascent. No
+	nukta or candrabindu overlaps other ink with any consonant, vowel
+	sign or ್ರ ್ಲ ್ವ ್ಯ.
 	* Unicode 15 makes jihvamuliya and upadhmaniya consonants with a
 	stacker: ka or kha after jihvamuliya, and pa or pha after
 	upadhmaniya, are written as subscripts. A new abvs rule (knda and

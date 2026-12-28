@@ -158,7 +158,7 @@ def test_nukta_has_a_dot_on_each_side_of_a_tail(font, shaper, consonant):
         text = consonant + NUKTA + sign
         shaped = inked(font, shaper, text)
         left, right = tail_of(shaped[0][1])
-        if right - left > 2 * (plain[1] - plain[0]):  # ಫೊ is 1 glyph, with the sign's hook too
+        if consonant == "ಫ" and sign in ("ೊ", "ೋ"):  # 1 glyph, with the sign's hook in it
             left, right = plain
         path = next(p for n, p in shaped if n == nukta)
         first, second = sorted(c.bounds for c in path.contours)
